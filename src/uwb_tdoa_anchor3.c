@@ -300,23 +300,25 @@ static void updateAnchorLists() {
   // randomized subsets for storage and TX ids
   uint8_t remoteTXIdIndex = 0;
   uint8_t contextIndex = 0;
-  for (int i = 0; i < ANCHOR_STORAGE_COUNT; i++) {
-    int start = rand() % availableCount;
-    // Scan forward until we find an anchor
-    for (int j = start; j < (start + availableCount); j++) {
-      const int index = j % availableCount;
-      if (!availableUsed[index]) {
+  if (availableCount > 0) {
+    for (int i = 0; i < ANCHOR_STORAGE_COUNT; i++) {
+      int start = rand() % availableCount;
+      // Scan forward until we find an anchor
+      for (int j = start; j < (start + availableCount); j++) {
+        const int index = j % availableCount;
+        if (!availableUsed[index]) {
 
-        const int id = availableId[index];
-        if (remoteTXIdIndex < REMOTE_TX_MAX_COUNT) {
-          ctx.remoteTxId[remoteTXIdIndex++] = id;
-        }
-        if (contextIndex < ANCHOR_STORAGE_COUNT) {
-          ctxts[contextIndex++] = id;
-        }
+          const int id = availableId[index];
+          if (remoteTXIdIndex < REMOTE_TX_MAX_COUNT) {
+            ctx.remoteTxId[remoteTXIdIndex++] = id;
+          }
+          if (contextIndex < ANCHOR_STORAGE_COUNT) {
+            ctxts[contextIndex++] = id;
+          }
 
-        availableUsed[index] = true;
-        break;
+          availableUsed[index] = true;
+          break;
+        }
       }
     }
   }
@@ -542,7 +544,7 @@ static int populateTxData(rangePacket3_t *rangePacket)
     uint8_t id = ctx.remoteTxId[i];
     anchorContext_t* anchorCtx = getContext(id);
 
-    if (anchorCtx->isDataGoodForTransmission) {
+    if (anchorCtx != 0 && anchorCtx->isDataGoodForTransmission) {
       anchorData->id = id;
       anchorData->seq = anchorCtx->seqNr;
       anchorData->rxTimeStamp = anchorCtx->rxTimeStamp;

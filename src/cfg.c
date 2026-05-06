@@ -127,7 +127,7 @@ static bool check_content(void) {
 }
 
 static bool write_defaults(void) {
-  uint8_t default_anchor_list[] = {1, 2, 3, 4, 5, 6};
+  uint8_t default_anchor_list[] = {1, 2, 3, 4, 5, 6, 7, 8};
 
   buffer[0] = MAGIC;
   buffer[1] = 1; // Major version

@@ -36,13 +36,13 @@
 #include <task.h>
 
 // Implemented UWB algoritm. The dummy one is at the end of this file.
+// Sniffer / TDoA v2 / TDoA v3 are excluded from the build to free RAM for
+// the A2A modification; their slots in availableAlgorithms[] still exist
+// (pointing at the dummy algorithm) so EEPROM mode constants stay stable.
 static uwbAlgorithm_t dummyAlgorithm;
 extern uwbAlgorithm_t uwbTwrAnchorAlgorithm;
 extern uwbAlgorithm_t uwbTwrTagAlgorithm;
-extern uwbAlgorithm_t uwbSnifferAlgorithm;
-extern uwbAlgorithm_t uwbTdoaAlgorithm;
-extern uwbAlgorithm_t uwbTdoa2Algorithm;
-extern uwbAlgorithm_t uwbTdoa3Algorithm;
+extern uwbAlgorithm_t uwbTwrAnchorA2aAlgorithm;
 static uwbAlgorithm_t *algorithm = &dummyAlgorithm;
 
 struct {
@@ -51,9 +51,10 @@ struct {
 } availableAlgorithms[] = {
   {.algorithm = &uwbTwrAnchorAlgorithm, .name = "TWR Anchor"},
   {.algorithm = &uwbTwrTagAlgorithm,    .name = "TWR Tag"},
-  {.algorithm = &uwbSnifferAlgorithm,   .name = "Sniffer"},
-  {.algorithm = &uwbTdoa2Algorithm,     .name = "TDoA Anchor V2"},
-  {.algorithm = &uwbTdoa3Algorithm,     .name = "TDoA Anchor V3"},
+  {.algorithm = &dummyAlgorithm,        .name = "Sniffer (disabled)"},
+  {.algorithm = &dummyAlgorithm,        .name = "TDoA Anchor V2 (disabled)"},
+  {.algorithm = &dummyAlgorithm,        .name = "TDoA Anchor V3 (disabled)"},
+  {.algorithm = &uwbTwrAnchorA2aAlgorithm, .name = "TWR Anchor A2A (8)"},
   {NULL, NULL},
 };
 

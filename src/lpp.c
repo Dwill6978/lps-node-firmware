@@ -35,6 +35,28 @@
 
 #define debug(...) // printf(__VA_ARGS__)
 
+static void handleAnchorAnchorDistances(const char *data, size_t length)
+{
+  // data points to the LPP type byte (already consumed by caller), so payload starts at data[1]
+  if (length < 1 + 2) return; // type + srcId + count
+
+  const uint8_t srcId = (uint8_t)data[1];
+  const uint8_t count = (uint8_t)data[2];
+
+  size_t expectedMin = 1u + 2u + (size_t)count * 3u;
+  if (length < expectedMin) return;
+
+  // Print in a parseable form over USB/UART for a "ground station" to consume.
+  // Format: A2A <src> <dst> <mm>
+  size_t p = 3;
+  for (uint8_t i = 0; i < count; i++) {
+    const uint8_t dstId = (uint8_t)data[p++];
+    const uint16_t mm = (uint16_t)((uint8_t)data[p] | ((uint16_t)(uint8_t)data[p + 1] << 8));
+    p += 2;
+    printf("A2A %u %u %u\r\n", (unsigned int)srcId, (unsigned int)dstId, (unsigned int)mm);
+  }
+}
+
 void lppHandleShortPacket(char *data, size_t length)
 {
   if (length < 1) return;
@@ -68,6 +90,11 @@ void lppHandleShortPacket(char *data, size_t length)
       debug("Setting new anchor position to %f, %f, %f\r\n", newpos->position[0],
                                                              newpos->position[1],
                                                              newpos->position[2]);
+      break;
+    }
+    case LPP_SHORT_ANCHOR_ANCHOR_DISTANCES:
+    {
+      handleAnchorAnchorDistances(data, length);
       break;
     }
     case LPP_SHORT_REBOOT:

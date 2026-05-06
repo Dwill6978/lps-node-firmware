@@ -37,6 +37,7 @@ void lppHandleShortPacket(char *data, size_t length);
 #define LPP_SHORT_MODE 0x03
 #define LPP_SHORT_UWB 0x04
 #define LPP_SHORT_UWB_MODE 0x05
+#define LPP_SHORT_ANCHOR_ANCHOR_DISTANCES 0x06
 
 struct lppShortAnchorPosition_s {
   float position[3];
@@ -66,6 +67,23 @@ struct lppShortUWB_s {
 struct lppShortUWBMode_s {
   uint8_t enableLowBitrate :1;
   uint8_t enableLongPreamble :1;
+} __attribute__((packed));
+
+// Anchor-to-anchor distance report, sent from an anchor to the tag as a short LPP
+// management message piggy-backed in TWR_ANSWER.
+//
+// Payload format after the type byte:
+//   srcId (u8)
+//   count (u8)
+//   repeated count times:
+//     dstId (u8)
+//     distanceMm (u16, little endian)
+//
+// NOTE: This is intentionally small to fit in the optional TWR_ANSWER payload.
+struct lppShortAnchorAnchorDistances_s {
+  uint8_t srcId;
+  uint8_t count;
+  // entries follow
 } __attribute__((packed));
 
 #endif //__LPP_H__

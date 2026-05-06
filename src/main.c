@@ -671,3 +671,19 @@ void vAssertCalled( unsigned long ulLine, const char * const pcFileName )
   printf("Assert failed at %s:%lu", pcFileName, ulLine);
   while(1);
 }
+
+// Called by FreeRTOS when configCHECK_FOR_STACK_OVERFLOW != 0 detects an
+// overflow. Don't try to printf (the stack is already corrupt) — just blink
+// all LEDs forever so the failure is visible.
+void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
+{
+  (void) xTask;
+  (void) pcTaskName;
+  __disable_irq();
+  while (1) {
+    ledOn(ledRanging); ledOn(ledSync); ledOn(ledMode);
+    for (volatile uint32_t i = 0; i < 200000; i++) { }
+    ledOff(ledRanging); ledOff(ledSync); ledOff(ledMode);
+    for (volatile uint32_t i = 0; i < 200000; i++) { }
+  }
+}

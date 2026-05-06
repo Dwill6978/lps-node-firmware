@@ -32,6 +32,8 @@
 #include "cfg.h"
 #include "led.h"
 
+#include "lpp.h"
+
 #include "libdw1000.h"
 
 #include "dwOps.h"
@@ -146,6 +148,13 @@ static void rxcallback(dwDevice_t *dev) {
         return;
       }
 
+      // Optional management payload (SHORT_LPP) starts at byte 2
+      if ((dataLength - MAC802154_HEADER_LENGTH) > 2 && rxPacket.payload[2] == SHORT_LPP) {
+        // Pass the LPP type as first byte to handler
+        lppHandleShortPacket((char*)&rxPacket.payload[3],
+                             (size_t)(dataLength - MAC802154_HEADER_LENGTH - 3));
+      }
+
       txPacket.payload[0] = FINAL;
       txPacket.payload[SEQ] = rxPacket.payload[SEQ];
 
@@ -214,7 +223,7 @@ void initiateRanging(dwDevice_t *dev)
   printf ("Interrogating anchor %d\r\n",  config.anchors[curr_anchor]);
   base_address[0] =  config.anchors[curr_anchor];
   curr_anchor ++;
-  if (curr_anchor > config.anchorListSize) {
+  if (curr_anchor >= config.anchorListSize) {
     curr_anchor = 0;
   }
   dwIdle(dev);

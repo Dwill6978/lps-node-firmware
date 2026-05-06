@@ -32,7 +32,7 @@
 #include "cfg.h"
 #include <libdw1000.h>
 
-#define MAX_ANCHORS 6
+#define MAX_ANCHORS 8
 
 typedef struct uwbConfig_s {
   uint8_t mode;
@@ -55,6 +55,7 @@ typedef struct uwbConfig_s {
 #define MODE_SNIFFER 2
 #define MODE_TDOA_ANCHOR2 3
 #define MODE_TDOA_ANCHOR3 4
+#define MODE_TWR_ANCHOR_A2A 5
 
 typedef enum uwbEvent_e {
   eventTimeout,
