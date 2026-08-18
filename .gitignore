@@ -9,3 +9,6 @@
 # jykell files generated
 docs/.jekyll-metadata
 docs/.jekyll-cache
+
+# Claude Code working directory (local tooling, not firmware)
+.claude/
