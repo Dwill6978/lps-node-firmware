@@ -1,0 +1,137 @@
+diff --git a/src/deck/drivers/interface/locodeck.h b/src/deck/drivers/interface/locodeck.h
+index d2bb3449..b5d5dd99 100644
+--- a/src/deck/drivers/interface/locodeck.h
++++ b/src/deck/drivers/interface/locodeck.h
+@@ -124,6 +124,7 @@ void locoDeckSetRangingState(const uint16_t newState);
+ #define LPP_HEADER_SHORT_PACKET 0xF0
+ 
+ #define LPP_SHORT_ANCHORPOS 0x01
++#define LPP_SHORT_ANCHOR_ANCHOR_DISTANCES 0x06
+ 
+ struct lppShortAnchorPos_s {
+   float x;
+diff --git a/src/deck/drivers/src/lpsTwrTag.c b/src/deck/drivers/src/lpsTwrTag.c
+index b141800b..47f4ead4 100644
+--- a/src/deck/drivers/src/lpsTwrTag.c
++++ b/src/deck/drivers/src/lpsTwrTag.c
+@@ -445,6 +445,23 @@ static void lpsHandleLppShortPacket(const uint8_t srcId, const uint8_t *data)
+       options->anchorPosition[srcId].y = newpos->y;
+       options->anchorPosition[srcId].z = newpos->z;
+     }
++  } else if (type == LPP_SHORT_ANCHOR_ANCHOR_DISTANCES) {
++    // Payload format:
++    //   srcAnchorId (u8)
++    //   count (u8)
++    //   repeated count times:
++    //     dstAnchorId (u8)
++    //     distanceMm (u16, little endian)
++    const uint8_t a2aSrc = data[1];
++    const uint8_t count = data[2];
++
++    const uint8_t *p = &data[3];
++    for (uint8_t i = 0; i < count; i++) {
++      const uint8_t dst = p[0];
++      const uint16_t mm = ((uint16_t)p[1]) | (((uint16_t)p[2]) << 8);
++      locSrvSendA2ADistance(a2aSrc, dst, mm);
++      p += 3;
++    }
+   }
+ }
+ 
+diff --git a/src/modules/interface/crtp_localization_service.h b/src/modules/interface/crtp_localization_service.h
+index ef656482..5581773d 100644
+--- a/src/modules/interface/crtp_localization_service.h
++++ b/src/modules/interface/crtp_localization_service.h
+@@ -67,6 +67,7 @@ typedef enum
+   EXT_POSE_PACKED          = 9,
+   LH_ANGLE_STREAM          = 10,
+   LH_PERSIST_DATA          = 11,
++  LPS_A2A_DISTANCE_STREAM  = 12,
+ } locsrv_t;
+ 
+ // Set up the callback for the CRTP_PORT_LOCALIZATION
+@@ -74,6 +75,7 @@ void locSrvInit(void);
+ 
+ // Send range in float. After 5 ranges it will send the packet.
+ void locSrvSendRangeFloat(uint8_t id, float range);
++void locSrvSendA2ADistance(const uint8_t srcId, const uint8_t dstId, const uint16_t distanceMm);
+ #ifdef CONFIG_DECK_LIGHTHOUSE
+ void locSrvSendLighthouseAngle(int baseStation, pulseProcessorResult_t* angles);
+ #endif
+diff --git a/src/modules/src/crtp_localization_service.c b/src/modules/src/crtp_localization_service.c
+index e26dc08e..7de80944 100644
+--- a/src/modules/src/crtp_localization_service.c
++++ b/src/modules/src/crtp_localization_service.c
+@@ -114,6 +114,10 @@ static CRTPPacket pkRange;
+ static uint8_t rangeIndex;
+ static bool enableRangeStreamFloat = false;
+ 
++static CRTPPacket pkA2A;
++static uint8_t a2aIndex;
++static bool enableA2AStream = false;
++
+ #ifdef CONFIG_DECK_LIGHTHOUSE
+ static CRTPPacket LhAngle;
+ #endif
+@@ -362,6 +366,50 @@ void locSrvSendRangeFloat(uint8_t id, float range)
+   }
+ }
+ 
++void locSrvSendA2ADistance(const uint8_t srcId, const uint8_t dstId, const uint16_t distanceMm)
++{
++  if (!enableA2AStream) {
++    return;
++  }
++
++  // Pack multiple entries per CRTP packet:
++  // data[0] = type (LPS_A2A_DISTANCE_STREAM)
++  // then repeated items: srcId (u8), dstId (u8), distanceMm (u16 LE)
++  // CRTP_MAX_DATA_SIZE is 30 bytes, so we can fit up to 7 items (1 + 7*4 = 29).
++  if (a2aIndex == 0) {
++    pkA2A.port = CRTP_PORT_LOCALIZATION;
++    pkA2A.channel = GENERIC_TYPE;
++    pkA2A.data[0] = LPS_A2A_DISTANCE_STREAM;
++    pkA2A.size = 1;
++  }
++
++  const uint8_t maxItems = (CRTP_MAX_DATA_SIZE - 1) / 4;
++  if (a2aIndex >= maxItems) {
++    // Flush and start a new packet
++    crtpSendPacket(&pkA2A);
++    a2aIndex = 0;
++    pkA2A.port = CRTP_PORT_LOCALIZATION;
++    pkA2A.channel = GENERIC_TYPE;
++    pkA2A.data[0] = LPS_A2A_DISTANCE_STREAM;
++    pkA2A.size = 1;
++  }
++
++  const uint8_t offset = 1 + a2aIndex * 4;
++  pkA2A.data[offset + 0] = srcId;
++  pkA2A.data[offset + 1] = dstId;
++  pkA2A.data[offset + 2] = (uint8_t)(distanceMm & 0xFF);
++  pkA2A.data[offset + 3] = (uint8_t)((distanceMm >> 8) & 0xFF);
++  pkA2A.size = offset + 4;
++  a2aIndex++;
++
++  // Send immediately when full
++  if (a2aIndex >= maxItems) {
++    crtpSendPacket(&pkA2A);
++    a2aIndex = 0;
++    pkA2A.size = 0;
++  }
++}
++
+ #ifdef CONFIG_DECK_LIGHTHOUSE
+ void locSrvSendLighthouseAngle(int baseStation, pulseProcessorResult_t* angles)
+ {
+@@ -463,6 +511,10 @@ PARAM_GROUP_START(locSrv)
+  * @brief Enable CRTP stream of Loco node distance
+  */
+   PARAM_ADD_CORE(PARAM_UINT8, enRangeStreamFP32, &enableRangeStreamFloat)
++/**
++ * @brief Enable CRTP stream of anchor-to-anchor distances from anchors (via TWR ANSWER LPP)
++ */
++  PARAM_ADD_CORE(PARAM_UINT8, enA2AStream, &enableA2AStream)
+ /**
+  * @brief Enable CRTP stream of Lighthouse sweep angles
+  */
